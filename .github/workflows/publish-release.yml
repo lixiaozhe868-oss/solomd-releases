@@ -1,0 +1,76 @@
+name: Publish Public Release
+
+on:
+  push:
+    branches:
+      - 'release-staging'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish Installer to GitHub Releases
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout staged release bundle
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Tag clean main branch and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          if [ ! -f release/meta.json ]; then
+            echo "release/meta.json not found on staging branch; skipping."
+            exit 0
+          fi
+
+          TAG="$(jq -r '.tag' release/meta.json)"
+          TITLE="$(jq -r '.title' release/meta.json)"
+
+          if [ -z "${TAG}" ] || [ "${TAG}" = "null" ]; then
+            echo "Invalid tag in release/meta.json" >&2
+            exit 1
+          fi
+
+          mapfile -t ASSETS < <(find release -maxdepth 1 -type f \( -name '*-setup.exe' -o -name '*.msi' -o -name '*.zip' \) | sort)
+          if [ "${#ASSETS[@]}" -eq 0 ]; then
+            echo "No installer assets found in release/" >&2
+            exit 1
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git fetch origin main
+          git tag -f "${TAG}" origin/main
+          git push -f origin "refs/tags/${TAG}"
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release edit "${TAG}" \
+              --draft=false \
+              --prerelease=false \
+              --latest \
+              --title "${TITLE}" \
+              --notes-file release/notes.md
+            gh release upload "${TAG}" "${ASSETS[@]}" --clobber
+          else
+            gh release create "${TAG}" "${ASSETS[@]}" \
+              --verify-tag \
+              --latest \
+              --title "${TITLE}" \
+              --notes-file release/notes.md
+          fi
+
+          # Remove temporary staging branch so repository history stays clean and tiny
+          git push origin --delete release-staging || true
