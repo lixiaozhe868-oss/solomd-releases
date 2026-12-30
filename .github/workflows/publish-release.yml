@@ -43,7 +43,7 @@ jobs:
             exit 1
           fi
 
-          mapfile -t ASSETS < <(find release -maxdepth 1 -type f \( -name '*-setup.exe' -o -name '*.msi' -o -name '*.zip' \) | sort)
+          mapfile -t ASSETS < <(find release -maxdepth 1 -type f \( -name '*-setup.exe' -o -name '*.msi' -o -name '*.zip' -o -name '*.mp4' \) | sort)
           if [ "${#ASSETS[@]}" -eq 0 ]; then
             echo "No installer assets found in release/" >&2
             exit 1
