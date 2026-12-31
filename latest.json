@@ -1,0 +1,17 @@
+{
+  "tag_name": "v5.5.0-slim.12",
+  "name": "SoloMD 精简版 v5.5.0-slim.12",
+  "body": "## SoloMD 精简版 v5.5.0-slim.12 更新说明\n\n### 自动更新通道升级（彻底解决 `HTTP 403 Forbidden` 限流问题）\n- **零 API 限流静态清单 + 多级 CDN 自动容灾**：不再单一依赖共享代理出口 IP 每小时仅 60 次匿名配额的 `api.github.com`，改为自动生成静态更新清单 `latest.json`，并按 **GitHub Releases 静态 CDN → GitHub Raw → Fastly / jsDelivr 全球及国内免代理 CDN → GitHub Web 302 Location 跳转合成 → GitHub API** 五级链路自动秒级回退，彻底杜绝代理节点共享 IP 触发 `HTTP 403 Forbidden`。\n\n### 极速素材库缩略图架构（含 v5.5.0-slim.11 全部优化）\n- **批量 IPC 缩略图直通（零 `asset.localhost` 代理/连接池阻塞）**：新增 `assets_read_thumbs_batch` 批量直读与 800 张 WebP LRU 内存缓存，单次微批 `< 2 ms` 直读 24 张缩略图，采用 LIFO 视口优先调度并移除虚拟列表卡片上的 `loading=\"lazy\"`。\n- **SQLite 快照秒开（`< 10 ms` 首屏）+ 多核并行 `-O3` SIMD 扫描提速 5–10 倍**：`initAndScan` 秒读已有缓存快照，后台 `std::thread::scope` 多核并行扫描，图像编解码与哈希库开启 `opt-level = 3` SIMD 矢量化，两阶段快速降采样并延迟按需 PDF 封面渲染。\n- **检查器秒显与设置面板布局修复**：右侧检查器默认秒显缓存缩略图（点击放大按需加载原图），视频抽帧改为 `preload=\"metadata\"`；修复设置面板切换到「同步」等非外观分类时主题画廊串位到底部的问题。\n",
+  "html_url": "https://github.com/lixiaozhe868-oss/solomd-releases/releases/tag/v5.5.0-slim.12",
+  "published_at": "2026-12-31T07:08:43Z",
+  "draft": false,
+  "prerelease": false,
+  "assets": [
+    {
+      "name": "SoloMD_v5.5.0-slim.12_x64-setup.exe",
+      "browser_download_url": "https://github.com/lixiaozhe868-oss/solomd-releases/releases/download/v5.5.0-slim.12/SoloMD_v5.5.0-slim.12_x64-setup.exe",
+      "size": 13227319,
+      "digest": "sha256:aeb82ec52ba699ecdb8d56ff025b01877d58b4b64a2f72255d16031cffbf6dcb"
+    }
+  ]
+}
