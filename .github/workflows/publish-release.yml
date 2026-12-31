@@ -43,14 +43,29 @@ jobs:
             exit 1
           fi
 
-          mapfile -t ASSETS < <(find release -maxdepth 1 -type f \( -name '*-setup.exe' -o -name '*.msi' -o -name '*.zip' -o -name '*.mp4' \) | sort)
+          mapfile -t ASSETS < <(find release -maxdepth 1 -type f \( -name '*-setup.exe' -o -name '*.msi' -o -name '*.zip' -o -name '*.mp4' -o -name 'latest.json' \) | sort)
           if [ "${#ASSETS[@]}" -eq 0 ]; then
             echo "No installer assets found in release/" >&2
             exit 1
           fi
 
+          STAGED_DIR="$(mktemp -d)"
+          cp -a release/. "${STAGED_DIR}/"
+          mapfile -t STAGED_ASSETS < <(find "${STAGED_DIR}" -maxdepth 1 -type f \( -name '*-setup.exe' -o -name '*.msi' -o -name '*.zip' -o -name '*.mp4' -o -name 'latest.json' \) | sort)
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git fetch origin main
+          if [ -f "${STAGED_DIR}/latest.json" ]; then
+            git checkout -f -B main origin/main
+            cp "${STAGED_DIR}/latest.json" latest.json
+            git add latest.json
+            if ! git diff --cached --quiet; then
+              git commit -m "chore(release): update latest.json manifest for ${TAG}"
+              git push origin main
+            fi
+          fi
 
           git fetch origin main
           git tag -f "${TAG}" origin/main
@@ -62,15 +77,18 @@ jobs:
               --prerelease=false \
               --latest \
               --title "${TITLE}" \
-              --notes-file release/notes.md
-            gh release upload "${TAG}" "${ASSETS[@]}" --clobber
+              --notes-file "${STAGED_DIR}/notes.md"
+            gh release upload "${TAG}" "${STAGED_ASSETS[@]}" --clobber
           else
-            gh release create "${TAG}" "${ASSETS[@]}" \
+            gh release create "${TAG}" "${STAGED_ASSETS[@]}" \
               --verify-tag \
               --latest \
               --title "${TITLE}" \
-              --notes-file release/notes.md
+              --notes-file "${STAGED_DIR}/notes.md"
           fi
+
+          # Purge jsDelivr CDN edge cache so mainland China / no-VPN clients see the new release immediately
+          curl -fsSL "https://purge.jsdelivr.net/gh/${GITHUB_REPOSITORY}@main/latest.json" >/dev/null 2>&1 || true
 
           # Remove temporary staging branch so repository history stays clean and tiny
           git push origin --delete release-staging || true
